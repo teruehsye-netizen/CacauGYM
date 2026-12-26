@@ -18,7 +18,6 @@
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #f59e0b;
-      --accent-dark: #d97706;
       --sandra: #ec4899;
       --esteban: #38bdf8;
       --green: #22c55e;
@@ -37,7 +36,7 @@
     header h1 { margin: 0; font-size: 1.25rem; display: flex; align-items: center; gap: 8px; }
     main { padding: 14px; max-width: 600px; margin: 0 auto; }
     .card {
-      background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px;
+      background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 10px;
       border: 1px solid rgba(255,255,255,0.06);
     }
     .btn {
@@ -63,7 +62,6 @@
       font-size: 0.75rem; padding: 3px 8px; border-radius: 99px; background: var(--card2);
       color: var(--muted); font-weight: 600;
     }
-    .badge-done { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
     input, select, textarea {
       width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #475569;
       background: #0f172a; color: var(--text); font-size: 1rem; margin-top: 4px; margin-bottom: 10px;
@@ -83,15 +81,13 @@
     nav button.active { color: var(--accent); }
     nav button span.icon { font-size: 1.3rem; }
 
-    /* Attendance selector */
-    .seg { display: flex; background: #0f172a; padding: 4px; border-radius: 10px; gap: 4px; margin-bottom: 12px; }
+    .seg { display: flex; background: #0f172a; padding: 4px; border-radius: 10px; gap: 4px; margin-bottom: 10px; }
     .seg button {
       flex: 1; background: none; border: none; color: var(--muted); padding: 8px;
       border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer;
     }
     .seg button.active { background: var(--accent); color: #0f172a; }
 
-    /* Dual columns Sandra / Esteban */
     .dual { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .dual.single { grid-template-columns: 1fr; }
     .person-box {
@@ -109,23 +105,18 @@
     }
     .stepper input { margin: 0; text-align: center; padding: 8px 4px; font-weight: 700; }
 
-    /* Timer */
     .timer-box { text-align: center; padding: 24px 12px; }
     .timer-digits { font-size: 4rem; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; margin: 10px 0; }
 
-    /* Calendar */
     .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
     .cal-head { font-size: 0.75rem; color: var(--muted); font-weight: 700; padding-bottom: 4px; }
     .cal-day {
       aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
       border-radius: 10px; font-size: 0.9rem; background: #0f172a; color: var(--muted);
     }
-    .cal-day.has-workout {
-      background: var(--accent); color: #0f172a; font-weight: 800; cursor: pointer;
-    }
+    .cal-day.has-workout { background: var(--accent); color: #0f172a; font-weight: 800; cursor: pointer; }
     .cal-day.today { border: 1px solid var(--accent); }
 
-    /* Modal */
     .modal-bg {
       position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 50;
       display: flex; align-items: center; justify-content: center; padding: 16px;
@@ -192,14 +183,13 @@
       tab: "train",
       routines: [],
       workouts: [],
-      // Active workout state
-      activeWorkout: null, // { routineId, routineName, attendance, completedExercises: [] }
-      activeExercise: null, // { exercise, currentSet, sets: [], phase: 'input'|'rest'|'comment', lastRecord }
+      attendance: "both",
+      searchQuery: "",
+      sessionExercises: [], // completed exercises in current freeform session
+      activeExercise: null, // { exercise, routineId, currentSet, sets: [], phase: 'input'|'rest'|'comment', lastRecord }
       timerSec: 90,
       timerInterval: null,
-      // Routine editor state
       editingRoutineId: null,
-      // Calendar state
       calYear: new Date().getFullYear(),
       calMonth: new Date().getMonth(),
       selectedDateWorkouts: null,
@@ -258,6 +248,21 @@
       }
     }
 
+    function getAllExercises() {
+      const list = [];
+      const seen = new Set();
+      state.routines.forEach(r => {
+        (r.exercises || []).forEach(ex => {
+          const key = ex.name.trim().toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            list.push({ ...ex, routineId: r.id });
+          }
+        });
+      });
+      return list;
+    }
+
     function getLastExerciseRecord(exName) {
       for (const w of state.workouts) {
         const found = (w.exercises || []).find(e => e.name.toLowerCase() === exName.toLowerCase());
@@ -307,7 +312,7 @@
     function renderTrain() {
       const el = $("app");
 
-      // 1. Workout summary screen
+      // 1. Summary screen
       if (state.summaryWorkout) {
         const w = state.summaryWorkout;
         el.innerHTML = `
@@ -327,82 +332,73 @@
         return;
       }
 
-      // 3. Active workout exercise list
-      if (state.activeWorkout) {
-        const aw = state.activeWorkout;
-        const routine = state.routines.find(r => r.id === aw.routineId);
-        const exercises = routine ? routine.exercises : [];
+      // 3. Direct exercise list (freeform)
+      const allEx = getAllExercises();
+      const q = state.searchQuery.trim().toLowerCase();
+      const filtered = q ? allEx.filter(e => e.name.toLowerCase().includes(q) || (e.muscleGroup || "").toLowerCase().includes(q)) : allEx;
 
-        // Group by muscle group
-        const grouped = {};
-        exercises.forEach(ex => {
-          const mg = ex.muscleGroup || "Otros";
-          if (!grouped[mg]) grouped[mg] = [];
-          grouped[mg].push(ex);
-        });
+      const grouped = {};
+      filtered.forEach(ex => {
+        const mg = ex.muscleGroup || "Otros";
+        if (!grouped[mg]) grouped[mg] = [];
+        grouped[mg].push(ex);
+      });
 
-        let listHTML = "";
-        Object.keys(grouped).sort((a,b) => MUSCLE_GROUPS.indexOf(a) - MUSCLE_GROUPS.indexOf(b)).forEach(mg => {
-          listHTML += `<div class="muscle-header">${mg}</div>`;
-          grouped[mg].forEach(ex => {
-            const done = aw.completedExercises.some(c => c.exerciseId === ex.id);
-            listHTML += `
-              <div class="card between" style="cursor:pointer" onclick="app.selectExercise('${ex.id}')">
-                <div>
-                  <div style="font-weight:700">${done ? "✅ " : ""}${ex.name}</div>
-                  <div class="muted">${done ? "Completado" : "Toca para empezar"}</div>
-                </div>
-                <button class="btn-info" onclick="event.stopPropagation(); app.showExInfo('${aw.routineId}','${ex.id}')">i</button>
+      let listHTML = "";
+      Object.keys(grouped).sort((a,b) => MUSCLE_GROUPS.indexOf(a) - MUSCLE_GROUPS.indexOf(b)).forEach(mg => {
+        listHTML += `<div class="muscle-header">${mg}</div>`;
+        grouped[mg].forEach(ex => {
+          const done = state.sessionExercises.some(c => c.name.toLowerCase() === ex.name.toLowerCase());
+          listHTML += `
+            <div class="card between" style="cursor:pointer" onclick="app.selectExercise('${ex.routineId}', '${ex.id}')">
+              <div>
+                <div style="font-weight:700">${done ? "✅ " : ""}${ex.name}</div>
+                <div class="muted">${done ? "Hecho hoy" : "Toca para empezar"}</div>
               </div>
-            `;
-          });
-        });
-
-        el.innerHTML = `
-          <div class="between" style="margin-bottom:10px">
-            <div>
-              <h2 style="margin:0">${aw.routineName}</h2>
-              <span class="muted">Asistencia: ${aw.attendance === 'both' ? 'Sandra y Esteban' : aw.attendance === 'sandra' ? 'Solo Sandra' : 'Solo Esteban'}</span>
+              <button class="btn-info" onclick="event.stopPropagation(); app.showExInfo('${ex.routineId}','${ex.id}')">i</button>
             </div>
-            <button class="btn btn-red btn-sm" onclick="app.cancelWorkout()">Cancelar</button>
-          </div>
-          ${listHTML || '<div class="card muted">Esta rutina no tiene ejercicios todavía.</div>'}
-          <button class="btn btn-green" style="margin-top:16px" onclick="app.finishWorkout()">🏁 Finalizar entrenamiento</button>
-        `;
-        return;
-      }
+          `;
+        });
+      });
 
-      // 4. Start workout screen
-      const att = window._selectedAttendance || "both";
+      const hasDone = state.sessionExercises.length > 0;
+      const att = state.attendance;
+
       el.innerHTML = `
-        <div class="card">
+        <div class="card" style="padding-bottom:6px">
           <label>¿Quién entrena hoy?</label>
           <div class="seg">
-            <button class="${att==='both'?'active':''}" onclick="window._selectedAttendance='both'; app.render()">Los dos</button>
-            <button class="${att==='sandra'?'active':''}" onclick="window._selectedAttendance='sandra'; app.render()">Solo Sandra</button>
-            <button class="${att==='esteban'?'active':''}" onclick="window._selectedAttendance='esteban'; app.render()">Solo Esteban</button>
+            <button class="${att==='both'?'active':''}" onclick="app.setAttendance('both')">Los dos</button>
+            <button class="${att==='sandra'?'active':''}" onclick="app.setAttendance('sandra')">Solo Sandra</button>
+            <button class="${att==='esteban'?'active':''}" onclick="app.setAttendance('esteban')">Solo Esteban</button>
           </div>
-          <label>Elige la rutina de hoy</label>
-          ${state.routines.map(r => `
-            <div class="card between" style="background:#0f172a; margin-bottom:8px; cursor:pointer" onclick="app.startWorkout('${r.id}')">
-              <div>
-                <div style="font-weight:700">${r.name}</div>
-                <div class="muted">${(r.exercises||[]).length} ejercicios</div>
-              </div>
-              <span style="color:var(--accent); font-weight:700">Empezar →</span>
-            </div>
-          `).join('')}
+          <input id="search-ex" type="search" placeholder="🔍 Buscar ejercicio o músculo..." value="${state.searchQuery}" oninput="app.setSearch(this.value)" style="margin-bottom:6px" />
         </div>
+
+        ${hasDone ? `
+          <div class="row" style="margin-bottom:10px">
+            <button class="btn btn-green" onclick="app.finishWorkout()">🏁 Finalizar (${state.sessionExercises.length})</button>
+            <button class="btn btn-red btn-sm" style="height:44px" onclick="app.cancelSession()">Borrar</button>
+          </div>
+        ` : ''}
+
+        ${listHTML || '<div class="card muted">No hay ejercicios que coincidan. Añade ejercicios en la pestaña Rutinas.</div>'}
       `;
+
+      // Keep focus on search if user was typing
+      if (state._focusSearch) {
+        const inp = $("search-ex");
+        if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+        state._focusSearch = false;
+      }
     }
 
     function renderActiveExercise(el) {
       const ae = state.activeExercise;
-      const aw = state.activeWorkout;
       const ex = ae.exercise;
       const last = ae.lastRecord;
-      const showS = aw.attendance === "both" || aw.attendance === "sandra";
-      const showE = aw.attendance === "both" || aw.attendance === "esteban";
+      const showS = state.attendance === "both" || state.attendance === "sandra";
+      const showE = state.attendance === "both" || state.attendance === "esteban";
 
       let lastHTML = `<div class="muted" style="font-size:0.82rem">Sin registros anteriores de este ejercicio.</div>`;
       if (last) {
@@ -420,19 +416,18 @@
 
       const headerHTML = `
         <div class="between" style="margin-bottom:10px">
-          <button class="btn btn-secondary btn-sm" onclick="app.backToWorkoutList()">← Volver</button>
+          <button class="btn btn-secondary btn-sm" onclick="app.backToExerciseList()">← Volver</button>
           <span class="badge">${ex.muscleGroup}</span>
         </div>
         <div class="card">
           <div class="between" style="margin-bottom:8px">
             <h2 style="margin:0; font-size:1.2rem">${ex.name}</h2>
-            <button class="btn-info" onclick="app.showExInfo('${aw.routineId}','${ex.id}')">i</button>
+            <button class="btn-info" onclick="app.showExInfo('${ae.routineId}','${ex.id}')">i</button>
           </div>
           ${lastHTML}
         </div>
       `;
 
-      // Phase: REST TIMER
       if (ae.phase === "rest") {
         el.innerHTML = `
           ${headerHTML}
@@ -446,7 +441,6 @@
         return;
       }
 
-      // Phase: COMMENT
       if (ae.phase === "comment") {
         el.innerHTML = `
           ${headerHTML}
@@ -461,7 +455,6 @@
         return;
       }
 
-      // Phase: INPUT SET
       const setIdx = ae.currentSet - 1;
       const prevSet = ae.sets[setIdx - 1];
       const lastSetData = last && last.sets && (last.sets[setIdx] || last.sets[last.sets.length - 1]);
@@ -581,7 +574,7 @@
       const year = state.calYear;
       const month = state.calMonth;
       const monthNames = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
-      const firstDay = (new Date(year, month, 1).getDay() + 6) % 7; // Mon=0
+      const firstDay = (new Date(year, month, 1).getDay() + 6) % 7;
       const daysInMonth = new Date(year, month + 1, 0).getDate();
       const workoutDates = new Set(state.workouts.map(w => w.date));
       const today = todayStr();
@@ -647,27 +640,29 @@
         state.tab = t;
         render();
       },
-      startWorkout(routineId) {
-        const r = state.routines.find(x => x.id === routineId);
-        state.activeWorkout = {
-          routineId, routineName: r.name,
-          attendance: window._selectedAttendance || "both",
-          completedExercises: []
-        };
+      setAttendance(att) {
+        state.attendance = att;
         render();
       },
-      cancelWorkout() {
-        if (!confirm("¿Cancelar este entrenamiento sin guardar?")) return;
+      setSearch(val) {
+        state.searchQuery = val;
+        state._focusSearch = true;
+        render();
+      },
+      cancelSession() {
+        if (!confirm("¿Descartar los ejercicios registrados en esta sesión sin guardar?")) return;
         stopTimer();
-        state.activeWorkout = null;
+        state.sessionExercises = [];
         state.activeExercise = null;
         render();
       },
-      selectExercise(exId) {
-        const r = state.routines.find(x => x.id === state.activeWorkout.routineId);
-        const ex = r.exercises.find(e => e.id === exId);
+      selectExercise(routineId, exId) {
+        const r = state.routines.find(x => x.id === routineId);
+        const ex = r?.exercises.find(e => e.id === exId);
+        if (!ex) return;
         state.activeExercise = {
           exercise: ex,
+          routineId,
           currentSet: 1,
           sets: [],
           phase: "input",
@@ -675,7 +670,7 @@
         };
         render();
       },
-      backToWorkoutList() {
+      backToExerciseList() {
         stopTimer();
         state.activeExercise = null;
         render();
@@ -688,7 +683,7 @@
       },
       completeSet() {
         const ae = state.activeExercise;
-        const att = state.activeWorkout.attendance;
+        const att = state.attendance;
         const setObj = { setNum: ae.currentSet };
         if (att === "both" || att === "sandra") {
           setObj.sandra = { weight: parseFloat($("s-w").value) || 0, reps: parseInt($("s-r").value) || 0 };
@@ -724,9 +719,8 @@
       saveExerciseDone() {
         const ae = state.activeExercise;
         const comment = ($("ex-comment")?.value || "").trim();
-        const aw = state.activeWorkout;
-        aw.completedExercises = aw.completedExercises.filter(c => c.exerciseId !== ae.exercise.id);
-        aw.completedExercises.push({
+        state.sessionExercises = state.sessionExercises.filter(c => c.name.toLowerCase() !== ae.exercise.name.toLowerCase());
+        state.sessionExercises.push({
           exerciseId: ae.exercise.id,
           name: ae.exercise.name,
           muscleGroup: ae.exercise.muscleGroup,
@@ -737,22 +731,19 @@
         render();
       },
       async finishWorkout() {
-        const aw = state.activeWorkout;
-        if (aw.completedExercises.length === 0) {
-          alert("Completa al menos un ejercicio antes de finalizar.");
-          return;
-        }
+        if (state.sessionExercises.length === 0) return;
+        const groups = [...new Set(state.sessionExercises.map(e => e.muscleGroup || "Otros"))];
         const workout = {
           id: uid(),
           date: todayStr(),
           timestamp: Date.now(),
-          routineName: aw.routineName,
-          attendance: aw.attendance,
-          exercises: aw.completedExercises
+          routineName: `Entreno (${groups.join(", ")})`,
+          attendance: state.attendance,
+          exercises: state.sessionExercises
         };
         await setDoc(doc(db, "workouts", workout.id), workout);
         state.workouts.unshift(workout);
-        state.activeWorkout = null;
+        state.sessionExercises = [];
         state.summaryWorkout = workout;
         render();
       },
@@ -779,7 +770,6 @@
       closeModal() {
         $("modal-container").classList.add("hidden");
       },
-      // Routines CRUD
       async createRoutine() {
         const name = prompt("Nombre de la nueva rutina (ej. Torso, Pierna):");
         if (!name || !name.trim()) return;
@@ -864,7 +854,6 @@
         await setDoc(doc(db, "routines", r.id), r);
         render();
       },
-      // History
       changeMonth(delta) {
         state.calMonth += delta;
         if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; }
