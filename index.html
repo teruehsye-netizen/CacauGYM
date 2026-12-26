@@ -91,6 +91,17 @@
     }
     .seg button.active { background: var(--accent); color: #0f172a; }
 
+    .chips {
+      display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 6px;
+      scrollbar-width: none; -ms-overflow-style: none;
+    }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip {
+      flex-shrink: 0; border: 1px solid #334155; background: #0f172a; color: var(--muted);
+      padding: 6px 12px; border-radius: 99px; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    }
+    .chip.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+
     .dual { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .dual.single { grid-template-columns: 1fr; }
     .person-box {
@@ -253,12 +264,34 @@
       ["Bicicleta estática","Cardio","Pedaleo sentado continuo o por intervalos.","Ajustar el sillín para que la rodilla quede ligeramente flexionada en el punto más bajo del pedal.","Cuádriceps, gemelos y sistema cardiovascular.","Llevar el sillín demasiado bajo (sobrecarga de rodillas) o demasiado alto (balanceo de cadera)."]
     ];
 
+    const PUSH_SPECIFIC = new Set([
+      "Press de hombro en máquina",
+      "Press militar con mancuernas",
+      "Press militar con barra",
+      "Elevaciones laterales con mancuernas",
+      "Elevaciones laterales en polea",
+      "Press / Fondos de tríceps en máquina",
+      "Extensión de tríceps en polea alta (cuerda)",
+      "Extensión de tríceps en polea alta (barra)"
+    ]);
+
+    const PULL_SPECIFIC = new Set([
+      "Pájaros en máquina (Rear Delt)",
+      "Face Pull en polea",
+      "Curl de bíceps en máquina",
+      "Curl de bíceps en Banco Scott (barra Z)",
+      "Curl de bíceps con mancuernas",
+      "Curl de bíceps con barra",
+      "Curl de bíceps en polea baja"
+    ]);
+
     const state = {
       tab: "train",
       routines: [],
       workouts: [],
       attendance: "both",
       searchQuery: "",
+      routineFilter: "all",
       sessionExercises: [],
       activeExercise: null,
       timers: {
@@ -293,14 +326,14 @@
         const rSnap = await getDocs(collection(db, "routines"));
         state.routines = rSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-        const hasFullCatalog = state.routines.some(r => r.catalogVersion >= 1);
-        if (!hasFullCatalog) {
+        let fullBody = state.routines.find(r => r.id === "full-body");
+        if (!fullBody) {
           const oldSample = state.routines.find(r => r.id === "rutina-ejemplo");
           if (oldSample) {
             await deleteDoc(doc(db, "routines", "rutina-ejemplo"));
             state.routines = state.routines.filter(r => r.id !== "rutina-ejemplo");
           }
-          const fullBody = {
+          fullBody = {
             id: "full-body",
             name: "Full Body",
             catalogVersion: 1,
@@ -318,6 +351,54 @@
           state.routines.push(fullBody);
         }
 
+        const hasSplits = state.routines.some(r => r.splitVersion >= 1);
+        if (!hasSplits) {
+          const baseEx = fullBody.exercises || [];
+          const splitDefs = [
+            {
+              id: "torso",
+              name: "Torso",
+              filter: ex => ["Pecho", "Pecho / Tríceps", "Espalda", "Hombros", "Brazos", "Core"].includes(ex.muscleGroup)
+            },
+            {
+              id: "pierna",
+              name: "Pierna",
+              filter: ex => ["Piernas", "Glúteos", "Piernas / Espalda", "Piernas / Glúteos", "Funcional"].includes(ex.muscleGroup)
+            },
+            {
+              id: "empuje",
+              name: "Empuje",
+              filter: ex => ["Pecho", "Pecho / Tríceps"].includes(ex.muscleGroup) || PUSH_SPECIFIC.has(ex.name)
+            },
+            {
+              id: "tiron",
+              name: "Tirón",
+              filter: ex => ["Espalda", "Piernas / Espalda"].includes(ex.muscleGroup) || PULL_SPECIFIC.has(ex.name)
+            }
+          ];
+
+          for (const def of splitDefs) {
+            if (!state.routines.some(r => r.id === def.id)) {
+              const newRoutine = {
+                id: def.id,
+                name: def.name,
+                splitVersion: 1,
+                exercises: baseEx.filter(def.filter).map(e => ({ ...e }))
+              };
+              await setDoc(doc(db, "routines", newRoutine.id), newRoutine);
+              state.routines.push(newRoutine);
+            }
+          }
+        }
+
+        // Order routines nicely
+        const order = ["full-body", "torso", "pierna", "empuje", "tiron"];
+        state.routines.sort((a, b) => {
+          const ia = order.indexOf(a.id);
+          const ib = order.indexOf(b.id);
+          return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+        });
+
         const wSnap = await getDocs(collection(db, "workouts"));
         state.workouts = wSnap.docs.map(d => ({ id: d.id, ...d.data() }))
           .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
@@ -333,10 +414,14 @@
       }
     }
 
-    function getAllExercises() {
+    function getExercisesForTrain() {
       const list = [];
       const seen = new Set();
-      state.routines.forEach(r => {
+      const targetRoutines = state.routineFilter === "all"
+        ? state.routines
+        : state.routines.filter(r => r.id === state.routineFilter);
+
+      targetRoutines.forEach(r => {
         (r.exercises || []).forEach(ex => {
           const key = ex.name.trim().toLowerCase();
           if (!seen.has(key)) {
@@ -418,7 +503,7 @@
         return;
       }
 
-      const allEx = getAllExercises();
+      const allEx = getExercisesForTrain();
       const q = state.searchQuery.trim().toLowerCase();
       const filtered = q ? allEx.filter(e => e.name.toLowerCase().includes(q) || (e.muscleGroup || "").toLowerCase().includes(q)) : allEx;
 
@@ -453,15 +538,25 @@
       const hasDone = state.sessionExercises.length > 0;
       const att = state.attendance;
 
+      const chipsHTML = `
+        <div class="chips">
+          <button class="chip ${state.routineFilter==='all'?'active':''}" onclick="app.setRoutineFilter('all')">Todos</button>
+          ${state.routines.map(r => `
+            <button class="chip ${state.routineFilter===r.id?'active':''}" onclick="app.setRoutineFilter('${r.id}')">${r.name}</button>
+          `).join('')}
+        </div>
+      `;
+
       el.innerHTML = `
-        <div class="card" style="padding-bottom:6px">
+        <div class="card" style="padding-bottom:8px">
           <label>¿Quién entrena hoy?</label>
           <div class="seg">
             <button class="${att==='both'?'active':''}" onclick="app.setAttendance('both')">Los dos</button>
             <button class="${att==='sandra'?'active':''}" onclick="app.setAttendance('sandra')">Solo Sandra</button>
             <button class="${att==='esteban'?'active':''}" onclick="app.setAttendance('esteban')">Solo Esteban</button>
           </div>
-          <input id="search-ex" type="search" placeholder="🔍 Buscar ejercicio o músculo..." value="${state.searchQuery}" oninput="app.setSearch(this.value)" style="margin-bottom:6px" />
+          <input id="search-ex" type="search" placeholder="🔍 Buscar ejercicio o músculo..." value="${state.searchQuery}" oninput="app.setSearch(this.value)" style="margin-bottom:8px" />
+          ${chipsHTML}
         </div>
 
         ${hasDone ? `
@@ -850,6 +945,10 @@
         state._focusSearch = true;
         render();
       },
+      setRoutineFilter(rid) {
+        state.routineFilter = rid;
+        render();
+      },
       cancelSession() {
         if (!confirm("¿Descartar los ejercicios registrados en esta sesión sin guardar?")) return;
         stopAllTimers();
@@ -927,12 +1026,15 @@
       },
       async finishWorkout() {
         if (state.sessionExercises.length === 0) return;
+        const activeFilterRoutine = state.routineFilter !== "all"
+          ? state.routines.find(r => r.id === state.routineFilter)
+          : null;
         const groups = [...new Set(state.sessionExercises.map(e => e.muscleGroup || "Otros"))];
         const workout = {
           id: uid(),
           date: todayStr(),
           timestamp: Date.now(),
-          routineName: `Entreno (${groups.join(", ")})`,
+          routineName: activeFilterRoutine ? activeFilterRoutine.name : `Entreno (${groups.join(", ")})`,
           attendance: state.attendance,
           exercises: state.sessionExercises
         };
@@ -966,7 +1068,7 @@
         $("modal-container").classList.add("hidden");
       },
       async createRoutine() {
-        const name = prompt("Nombre de la nueva rutina (ej. Torso, Pierna):");
+        const name = prompt("Nombre de la nueva rutina (ej. Core, Brazos):");
         if (!name || !name.trim()) return;
         const r = { id: uid(), name: name.trim(), exercises: [] };
         await setDoc(doc(db, "routines", r.id), r);
@@ -989,6 +1091,7 @@
         await deleteDoc(doc(db, "routines", id));
         state.routines = state.routines.filter(x => x.id !== id);
         state.editingRoutineId = null;
+        if (state.routineFilter === id) state.routineFilter = "all";
         render();
       },
       openExForm(routineId, exId = null) {
@@ -1023,6 +1126,7 @@
         const r = state.routines.find(x => x.id === routineId);
         const name = $("f-name").value.trim();
         if (!name) return alert("Ponle un nombre al ejercicio");
+        const oldName = exId ? r.exercises.find(e => e.id === exId)?.name : null;
         const data = {
           id: exId || uid(),
           name,
@@ -1035,15 +1139,30 @@
         if (exId) {
           const idx = r.exercises.findIndex(e => e.id === exId);
           r.exercises[idx] = data;
+          await setDoc(doc(db, "routines", r.id), r);
+          // Sync edits to any other routine sharing this exercise
+          if (oldName) {
+            for (const other of state.routines) {
+              if (other.id === r.id) continue;
+              let changed = false;
+              (other.exercises || []).forEach((e, i) => {
+                if (e.name.trim().toLowerCase() === oldName.trim().toLowerCase()) {
+                  other.exercises[i] = { ...data, id: e.id };
+                  changed = true;
+                }
+              });
+              if (changed) await setDoc(doc(db, "routines", other.id), other);
+            }
+          }
         } else {
           r.exercises.push(data);
+          await setDoc(doc(db, "routines", r.id), r);
         }
-        await setDoc(doc(db, "routines", r.id), r);
         app.closeModal();
         render();
       },
       async deleteEx(routineId, exId) {
-        if (!confirm("¿Eliminar este ejercicio?")) return;
+        if (!confirm("¿Eliminar este ejercicio de esta rutina?")) return;
         const r = state.routines.find(x => x.id === routineId);
         r.exercises = r.exercises.filter(e => e.id !== exId);
         await setDoc(doc(db, "routines", r.id), r);
