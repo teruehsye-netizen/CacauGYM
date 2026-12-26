@@ -50,6 +50,9 @@
     .btn-green { background: var(--green); color: #052e16; width: 100%; }
     .btn-red { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
     .btn-sm { padding: 7px 11px; font-size: 0.82rem; border-radius: 8px; }
+    .btn-sandra { background: rgba(236, 72, 153, 0.2); color: #f472b6; border: 1px solid var(--sandra); width: 100%; padding: 9px 6px; font-size: 0.82rem; }
+    .btn-esteban { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid var(--esteban); width: 100%; padding: 9px 6px; font-size: 0.82rem; }
+    .btn-done-person { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid var(--green); width: 100%; padding: 9px 6px; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
     .btn-info {
       width: 28px; height: 28px; border-radius: 50%; background: rgba(56, 189, 248, 0.2);
       color: #38bdf8; border: 1px solid #38bdf8; font-weight: 700; font-style: italic;
@@ -100,13 +103,10 @@
     .esteban-txt { color: var(--esteban); }
     .stepper { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
     .stepper button {
-      width: 34px; height: 38px; border-radius: 8px; border: none; background: var(--card2);
+      width: 32px; height: 36px; border-radius: 8px; border: none; background: var(--card2);
       color: var(--text); font-size: 1.1rem; font-weight: 700; cursor: pointer; flex-shrink: 0;
     }
-    .stepper input { margin: 0; text-align: center; padding: 8px 4px; font-weight: 700; }
-
-    .timer-box { text-align: center; padding: 24px 12px; }
-    .timer-digits { font-size: 4rem; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; margin: 10px 0; }
+    .stepper input { margin: 0; text-align: center; padding: 7px 2px; font-weight: 700; }
 
     .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
     .cal-head { font-size: 0.75rem; color: var(--muted); font-weight: 700; padding-bottom: 4px; }
@@ -177,7 +177,81 @@
     const fbApp = initializeApp(firebaseConfig);
     const db = getFirestore(fbApp);
 
-    const MUSCLE_GROUPS = ["Pecho", "Espalda", "Pierna", "Hombro", "Brazos", "Core", "Otros"];
+    const MUSCLE_GROUPS = [
+      "Pecho", "Pecho / Tríceps", "Espalda", "Piernas", "Glúteos",
+      "Piernas / Espalda", "Piernas / Glúteos", "Hombros", "Brazos",
+      "Core", "Funcional", "Cardio", "Otros"
+    ];
+
+    const FULL_BODY_EXERCISES = [
+      ["Press banca plano con barra","Pecho","Tumbado en banco plano, bajar la barra controlada al pecho y empujar arriba.","Retracción escapular, pies firmes en el suelo y codos a 45°-60° del torso.","Pectoral medio, deltoides anterior y tríceps.","Abrir codos a 90°, rebotar la barra en el pecho o despegar el glúteo."],
+      ["Press banca inclinado con barra","Pecho","En banco inclinado, bajar la barra hacia la parte alta del pecho y empujar arriba.","Escápulas juntas y abajo, bajar controlado hasta la zona clavicular.","Pectoral superior, deltoides anterior y tríceps.","Arquear en exceso la lumbar o abrir demasiado los codos."],
+      ["Press de pecho en máquina","Pecho","Empujar los agarres hacia delante sentado con la espalda apoyada.","Ajustar asiento para que los agarres queden a mitad del pecho; espalda y cabeza apoyadas.","Pectoral medio, hombro anterior y tríceps.","Bloquear los codos al estirar o adelantar los hombros al final del empuje."],
+      ["Aperturas en máquina (Pec Fly)","Pecho","Sentado, juntar los brazos por delante del pecho describiendo un arco.","Mantener ligera flexión fija en los codos; abrir solo hasta notar estiramiento cómodo.","Pectoral (especialmente zona interna y estiramiento lateral).","Abrir demasiado forzando el hombro o despegar la espalda del respaldo."],
+      ["Cruce de poleas","Pecho","De pie entre dos poleas, llevar los agarres hacia el centro del cuerpo.","Dar un paso adelante para estabilizar, inclinar ligeramente el torso y controlar el retorno.","Pectoral (inferior, medio o superior según la altura de la polea).","Dejar que el peso tire bruscamente de los hombros hacia atrás o encorvarse."],
+      ["Press plano con mancuernas","Pecho","Tumbado en banco plano, empujar dos mancuernas hacia arriba.","Bajar controlado a la altura del pecho; muñecas rectas y antebrazos verticales.","Pectoral medio, deltoides anterior y tríceps.","Chocar las mancuernas arriba perdiendo tensión o bajar demasiado los codos."],
+      ["Press inclinado con mancuernas","Pecho","En banco inclinado (30°-45°), empujar dos mancuernas hacia arriba.","Mantener retracción escapular y trayectoria ligeramente convergente arriba.","Pectoral superior, deltoides anterior y tríceps.","Poner el banco demasiado vertical (trabajaría más hombro) o arquear la lumbar."],
+      ["Fondos en paralelas (libres)","Pecho / Tríceps","Flexionar y extender los brazos suspendido en las barras paralelas.","Inclinar el torso adelante para enfocar pecho (recto para tríceps); hombros abajo.","Parte inferior del pectoral, tríceps y hombro anterior.","Encoger los hombros hacia las orejas o bajar en exceso si molesta el hombro."],
+      ["Fondos en paralelas (asistidos)","Pecho / Tríceps","Fondos en máquina con contrapeso apoyando las rodillas en la plataforma.","Bajar lento y controlado; ajustar el contrapeso para mantener buena técnica.","Parte inferior del pectoral, tríceps y hombro anterior.","Soltar el peso de golpe abajo o encoger los hombros hacia las orejas."],
+      ["Jalón al pecho en polea","Espalda","Sentado con muslos fijos, tirar de la barra hacia la parte superior del pecho.","Iniciar bajando hombros (depresión escapular), sacar pecho y llevar codos abajo y atrás.","Dorsal ancho y musculatura de la espalda media.","Balancear el cuerpo hacia atrás para impulsarse o bajar la barra tras nuca."],
+      ["Jalón al pecho en máquina convergente","Espalda","Sentado en máquina guiada de brazos independientes, tirar de los agarres hacia abajo.","Mantener el pecho erguido, bajar hombros antes de tirar y controlar la subida.","Dorsal ancho y espalda media.","Encoger los hombros al subir los brazos o tirar solo con los bíceps."],
+      ["Remo sentado en máquina","Espalda","Con el pecho apoyado en la almohadilla, tirar de los agarres hacia atrás.","Mantener el pecho pegado al apoyo todo el tiempo y juntar escápulas al final.","Espalda media (romboides, trapecio medio) y dorsal.","Despegar el pecho del soporte o subir los hombros hacia las orejas."],
+      ["Dominadas (libres)","Espalda","Elevar el cuerpo colgando de la barra hasta acercar barbilla o pecho a ella.","Abdomen activo, sin balanceo, pensando en llevar los codos hacia las costillas.","Dorsal ancho, espalda alta y bíceps.","Impulsarse con las piernas o hacer medias repeticiones sin estirar abajo."],
+      ["Dominadas (asistidas)","Espalda","Dominadas en máquina con contrapeso apoyando las rodillas en la plataforma.","Subir de forma controlada sin rebotes y bajar estirando bien los dorsales.","Dorsal ancho, espalda alta y bíceps.","Dejarse caer rápido abajo o encoger el cuello al llegar arriba."],
+      ["Remo en polea baja (Gironda)","Espalda","Sentado frente a polea baja, tirar del agarre hacia el abdomen.","Espalda recta, pecho fuera, codos cerca del cuerpo y fase de vuelta frenada.","Dorsal ancho y espalda media.","Encorvar la zona lumbar al estirarse adelante o balancear demasiado el torso."],
+      ["Remo con mancuerna","Espalda","Apoyando una mano y rodilla en banco, tirar de la mancuerna hacia la cadera.","Espalda neutra y paralela al suelo; dirigir la mancuerna hacia el bolsillo del pantalón.","Dorsal ancho y espalda media.","Rotar en exceso el tronco para subir peso o tirar hacia el pecho."],
+      ["Remo con barra","Espalda","De pie con el torso inclinado, tirar de la barra hacia la parte baja del abdomen.","Espalda completamente neutra, rodillas semiflexionadas y abdomen firme.","Dorsal ancho, espalda media y erectores espinales.","Redondear la zona lumbar o dar tirones verticales con la espalda."],
+      ["Extensiones lumbares en banco a 45°","Espalda","Flexionar y extender el tronco apoyando la pelvis en el banco inclinado.","Colocar la almohadilla justo bajo la cadera; subir solo hasta alinear el cuerpo.","Zona lumbar, glúteos e isquiosurales.","Hiperextender la espalda (arquearse hacia atrás) al subir o bajar con rebote."],
+      ["Extensión lumbar en máquina","Espalda","Sentado con el rodillo en la espalda alta, empujar hacia atrás extendiendo el tronco.","Movimiento lento y controlado, manteniendo las caderas pegadas al asiento.","Zona lumbar (erectores espinales).","Dar tirones bruscos al inicio o hiperextender en exceso al final."],
+      ["Sentadilla libre (Rack)","Piernas","Con la barra sobre los trapecios, bajar flexionando cadera y rodillas y subir.","Pecho erguido, abdomen firme, talones pegados al suelo y rodillas alineadas con punteras.","Cuádriceps y glúteos.","Meter las rodillas hacia dentro (valgo), levantar talones o redondear la lumbar."],
+      ["Sentadilla en Multipower (Smith)","Piernas","Sentadilla con barra guiada sobre raíles verticales.","Colocar los pies ligeramente adelantados respecto a la barra; bajar controlado.","Cuádriceps y glúteos.","Poner los pies demasiado atrás (forzando rodillas) o despegar talones."],
+      ["Prensa de piernas inclinada (discos)","Piernas","Reclinado, empujar la plataforma cargada con discos hacia arriba.","Mantener toda la espalda y glúteo pegados al respaldo; bajar profundo con control.","Cuádriceps (pies bajos) y glúteos/isquios (pies altos).","Bloquear las rodillas al extender o despegar el glúteo/lumbar al bajar."],
+      ["Prensa de piernas horizontal (placas)","Piernas","Sentado en máquina de placas, empujar la plataforma hacia delante.","Ajustar distancia del asiento para lograr buen rango; empujar con toda la planta.","Cuádriceps y glúteos.","Bloquear las rodillas al final del recorrido o despegar la zona lumbar."],
+      ["Sentadilla Hack","Piernas","Sentadilla guiada en máquina inclinada con espalda y hombros apoyados.","Espalda totalmente pegada al respaldo y empujar con toda la planta del pie.","Cuádriceps (gran énfasis) y glúteos.","Despegar la zona lumbar o levantar los talones de la plataforma."],
+      ["Hip Thrust en máquina","Glúteos","Espalda alta apoyada y rodillo sobre la cadera; empujar la pelvis hacia arriba.","Espinillas verticales arriba, mirada al frente (barbilla al pecho), apretar glúteo 1s arriba.","Glúteo mayor e isquiosurales.","Arquear la zona lumbar al subir o mirar al techo hiperextendiendo el cuello."],
+      ["Peso muerto con barra","Piernas / Espalda","Levantar la barra desde el suelo mediante una bisagra de cadera.","Espalda neutra, barra pegada a las espinillas y empujar el suelo con los pies.","Isquiosurales, glúteos y espalda baja/erectores.","Redondear la espalda baja, alejar la barra del cuerpo o tirar con los brazos."],
+      ["Peso muerto rumano con mancuernas","Piernas / Glúteos","De pie con mancuernas, llevar la cadera atrás con rodillas semiflexionadas y volver a subir.","Mancuernas rozando los muslos; bajar solo hasta donde la cadera deje de ir atrás.","Isquiosurales y glúteos.","Doblar la espalda para bajar más o flexionar demasiado las rodillas (hacer sentadilla)."],
+      ["Extensión de cuádriceps en máquina","Piernas","Sentado, extender las rodillas levantando el rodillo con los empeines.","Alinear eje de la máquina con la rodilla, sujetarse fuerte y hacer pausa de 1s arriba.","Parte frontal del muslo (cuádriceps).","Dar patadas bruscas por inercia o despegar el glúteo del asiento."],
+      ["Curl femoral sentado","Piernas","Sentado, flexionar las rodillas llevando el rodillo hacia atrás/abajo.","Ajustar bien el rodillo superior sobre los muslos para quedar fijo; controlar la subida.","Parte posterior del muslo (isquiosurales).","Dejar que el peso suba de golpe o despegar la espalda del respaldo."],
+      ["Curl femoral tumbado","Piernas","Tumbado boca abajo, flexionar las rodillas llevando el rodillo hacia los glúteos.","Mantener la cadera firmemente pegada al banco durante toda la serie.","Parte posterior del muslo (isquiosurales).","Levantar la cadera del banco para ayudarse con la zona lumbar."],
+      ["Aductores en máquina","Piernas","Sentado, cerrar las piernas juntando las almohadillas hacia el centro.","Movimiento lento y controlado, espalda apoyada y pequeña pausa al cerrar.","Cara interna del muslo (aductores).","Dar rebotes al abrir o usar peso excesivo que deforme la postura."],
+      ["Abductores en máquina","Glúteos","Sentado, abrir las piernas empujando las almohadillas hacia fuera.","Mantener el tronco estable (o ligeramente inclinado adelante) y controlar el retorno.","Glúteo medio y zona lateral de la cadera.","Rebotar al final del recorrido o balancear la espalda para abrir más."],
+      ["Gemelos de pie en máquina","Piernas","Hombros bajo almohadillas y puntas de los pies en el borde; subir y bajar talones.","Bajar al máximo para estirar, pausa de 1s abajo para quitar rebote y subir al tope.","Gemelos (pantorrilla).","Hacer rebotes rápidos sin rango completo o flexionar las rodillas al subir."],
+      ["Zancadas con mancuernas","Piernas / Glúteos","Dar un paso largo con mancuernas a los lados, bajar en vertical y subir.","Torso erguido, empujar con toda la planta del pie delantero y rodilla alineada con puntera.","Cuádriceps y glúteo de la pierna adelantada.","Meter la rodilla delantera hacia dentro o golpear fuerte la rodilla trasera contra el suelo."],
+      ["Sentadilla búlgara","Piernas / Glúteos","Con el pie trasero apoyado en un banco o step, bajar flexionando la pierna delantera.","Bajar en vertical manteniendo el torso estable (ligeramente inclinado para más glúteo).","Cuádriceps y glúteo de la pierna delantera.","Perder el equilibrio por alinear ambos pies en la misma línea o meter la rodilla hacia dentro."],
+      ["Press de hombro en máquina","Hombros","Sentado, empujar los agarres hacia arriba por encima de la cabeza.","Ajustar asiento para que agarres queden a la altura de los hombros/orejas; espalda apoyada.","Deltoides anterior, medio y tríceps.","Arquear la zona lumbar al empujar o encoger el cuello."],
+      ["Press militar con mancuernas","Hombros","Sentado en banco vertical (o de pie), empujar dos mancuernas desde los hombros arriba.","Abdomen apretado y codos ligeramente adelantados respecto al plano del cuerpo.","Deltoides anterior, medio y tríceps.","Arquear la espalda baja hacia atrás o abrir los codos completamente a 90° atrás."],
+      ["Press militar con barra","Hombros","De pie o sentado, empujar la barra desde la parte alta del pecho por encima de la cabeza.","Glúteos y abdomen muy firmes; pasar la cabeza ligeramente adelante al subir la barra.","Deltoides anterior, medio y tríceps.","Arquear la zona lumbar en exceso para compensar el peso."],
+      ["Pájaros en máquina (Rear Delt)","Hombros","Sentado mirando al respaldo con pecho apoyado, abrir los brazos hacia atrás.","Hombros bajos (lejos de las orejas) y pensar en empujar hacia los lados y atrás.","Deltoides posterior (parte trasera del hombro) y espalda alta.","Encoger los trapecios o despegar el pecho del respaldo al tirar."],
+      ["Elevaciones laterales con mancuernas","Hombros","De pie, elevar las mancuernas hacia los lados hasta la altura de los hombros.","Peso moderado sin balanceo, ligera flexión de codo y brazos ligeramente adelantados (30°).","Deltoides lateral.","Balancear el torso para coger impulso o subir los hombros hacia las orejas."],
+      ["Elevaciones laterales en polea","Hombros","De pie de lado a la polea baja, elevar el brazo hacia el lateral hasta la altura del hombro.","Mantener el tronco quieto y controlar la bajada manteniendo tensión constante.","Deltoides lateral.","Inclinarse demasiado para ayudarse con el peso del cuerpo."],
+      ["Face Pull en polea","Hombros","Con cuerda en polea alta, tirar hacia la cara separando las manos y rotando hombros atrás.","Llevar los pulgares hacia atrás al final del tirón, manteniendo los codos altos.","Deltoides posterior, trapecio medio y manguito rotador.","Usar demasiado peso y acabar remando con la espalda baja en lugar de los hombros."],
+      ["Curl de bíceps en máquina","Brazos","Con brazos apoyados en el pupitre de la máquina, flexionar codos hacia los hombros.","Axilas bien encajadas en el borde superior; bajar controlado casi hasta estirar del todo.","Bíceps braquial.","Despegar los codos del apoyo o bajar de golpe forzando el tendón."],
+      ["Curl de bíceps en Banco Scott (barra Z)","Brazos","Brazos apoyados en el banco inclinado, flexionar codos levantando la barra Z.","Mantener tríceps pegados al cojín y controlar la fase negativa (bajada).","Bíceps braquial (énfasis en porción corta).","Estirar los codos de golpe abajo con peso excesivo o levantarse del asiento."],
+      ["Curl de bíceps con mancuernas","Brazos","De pie o sentado, flexionar los codos subiendo las mancuernas hacia los hombros.","Codos fijos pegados a los costados; subir y bajar sin inercia.","Bíceps braquial y antebrazos.","Balancear la espalda baja o adelantar demasiado los codos al subir."],
+      ["Curl de bíceps con barra","Brazos","De pie sujetando una barra recta o Z, flexionar los codos llevando la barra al pecho.","Abdomen firme, codos pegados al cuerpo y muñecas alineadas.","Bíceps braquial y antebrazos.","Impulsarse con la espalda baja o encoger los hombros."],
+      ["Curl de bíceps en polea baja","Brazos","De pie frente a polea baja con barra o cuerda, flexionar codos manteniendo tensión continua.","Codos fijos a los costados y bajada lenta frenando la polea.","Bíceps braquial.","Echar el cuerpo hacia atrás para compensar el peso."],
+      ["Press / Fondos de tríceps en máquina","Brazos","Sentado, empujar los agarres hacia abajo extendiendo completamente los codos.","Espalda pegada al respaldo, hombros abajo y codos apuntando hacia atrás.","Tríceps (parte posterior del brazo).","Dejar que los hombros se suban hacia las orejas al flexionar los brazos."],
+      ["Extensión de tríceps en polea alta (cuerda)","Brazos","De pie frente a polea alta, empujar la cuerda hacia abajo separando los extremos al final.","Codos fijos a los lados como bisagras; solo se mueven los antebrazos.","Tríceps (cabeza lateral y medial).","Mover los codos adelante y atrás o echar el peso del cuerpo encima."],
+      ["Extensión de tríceps en polea alta (barra)","Brazos","De pie frente a polea alta, empujar la barra recta o en V hacia abajo hasta estirar brazos.","Fijar los codos a los costados, espalda recta y controlar la subida hasta 90°.","Tríceps (cabeza lateral y medial).","Abrir los codos hacia fuera o balancear el torso para empujar."],
+      ["Crunch abdominal en máquina","Core","Sentado, flexionar el tronco hacia delante contra la resistencia de la máquina.","Pensar en enrollar la columna (costillas hacia pelvis) y soltar el aire al contraer.","Recto abdominal.","Tirar con los brazos/cuello o inclinarse desde la cadera con la espalda rígida."],
+      ["Elevación de piernas / rodillas en torre","Core","Apoyando antebrazos y espalda en la torre, subir rodillas o piernas estiradas al pecho.","Evitar el balanceo y elevar ligeramente la pelvis al final del recorrido.","Abdomen inferior y flexores de cadera.","Balancearse por inercia o arquear la zona lumbar al bajar las piernas."],
+      ["V-Ups","Core","Tumbado boca arriba, subir a la vez piernas estiradas y torso para tocar los pies formando una V.","Subir de forma controlada soltando el aire y mantener el abdomen tenso al bajar.","Recto abdominal completo y flexores de cadera.","Arquear la zona lumbar al bajar o tirar del cuello con la barbilla."],
+      ["Mountain Climbers lentos","Core","En posición de plancha alta, llevar una rodilla al pecho de forma lenta y alterna.","Hombros sobre las muñecas, abdomen firme y movimiento pausado sin dar saltos.","Core profundo, recto abdominal y hombros.","Subir demasiado el glúteo o dejar que la cadera se hunda hacia el suelo."],
+      ["Leg Raises","Core","Tumbado boca arriba, subir y bajar las piernas juntas y estiradas.","Mantener la zona lumbar siempre pegada a la colchoneta; bajar solo hasta donde no se arquee.","Abdomen inferior y flexores de cadera.","Crear un hueco en la zona lumbar al bajar las piernas."],
+      ["Scissors","Core","Tumbado boca arriba con piernas elevadas, alternar subidas y bajadas cortas en tijera.","Lumbar pegada al suelo en todo momento y respiración controlada.","Abdomen inferior y core profundo.","Arquear la espalda baja o tensar el cuello mirando al frente sin control."],
+      ["Hollow Rock","Core","Tumbado boca arriba en posición de \"banana\" (hombros y piernas elevados), balancearse suavemente.","Mantener todo el cuerpo en bloque rígido y la zona lumbar siempre pegada al suelo.","Core profundo y recto abdominal.","Perder la tensión lumbar o doblar demasiado la cadera rompiendo la forma de arco."],
+      ["Spider-Man Plank","Core","En posición de plancha, llevar la rodilla por fuera hacia el codo del mismo lado alternando.","Mantener la cadera estable y baja, sin girar excesivamente el tronco.","Oblicuos y core profundo.","Hundir la zona lumbar o levantar demasiado la cadera."],
+      ["Russian Twists con peso","Core","Sentado con torso inclinado atrás y disco/mancuerna en manos, girar el tronco a ambos lados.","Girar los hombros y el torso completo (no solo los brazos) manteniendo la espalda recta.","Oblicuos y recto abdominal.","Encorvar la espalda baja o mover solo las manos de lado a lado sin rotar el tronco."],
+      ["Plancha en Fitball / Bosu","Core","Mantener posición de plancha apoyando antebrazos o pies sobre superficie inestable.","Glúteos y abdomen apretados, cuerpo en línea recta y respiración fluida.","Core profundo (transverso) y estabilizadores.","Hundir la zona lumbar o bloquear la respiración."],
+      ["Kettlebell Swing","Funcional","Impulsar la pesa rusa desde entre las piernas hasta la altura del pecho usando la cadera.","El empuje sale de una extensión explosiva de cadera y glúteos; brazos solo sujetan.","Glúteos, isquiosurales, espalda baja y core.","Encorvar la espalda al bajar o levantar la pesa tirando con los hombros/brazos."],
+      ["Saltos / Subidas al cajón pliométrico","Funcional","Saltar (o subir a un pie) sobre el cajón pliométrico y bajar con control.","Aterrizar suavemente flexionando rodillas y cadera, con toda la planta sobre el cajón.","Cuádriceps, glúteos, gemelos y potencia.","Aterrizar con rodillas rígidas, meterlas hacia dentro o bajar saltando bruscamente."],
+      ["Escaladora (ClimbMill)","Cardio","Subir escalones de forma continua a ritmo regulable.","Torso erguido sin volcar todo el peso en las barandillas; apoyar toda la planta del pie.","Glúteos, cuádriceps, gemelos y sistema cardiovascular.","Apoyarse tumbado sobre los agarres o subir solo de puntillas."],
+      ["Remo ergómetro","Cardio","Simular el movimiento de remo trabajando piernas, espalda y brazos.","Seguir siempre el orden: piernas → espalda → brazos; volver en el orden inverso.","Piernas, espalda, brazos y sistema cardiovascular.","Encorvar la espalda baja o tirar con los brazos antes de estirar las piernas."],
+      ["Cinta de correr","Cardio","Caminar (con o sin inclinación) o correr de forma continua o por intervalos.","Postura erguida, mirada al frente y zancada natural sin agarrarse a los laterales.","Piernas y sistema cardiovascular.","Agarrarse a la consola al caminar inclinado o mirar hacia los pies."],
+      ["Elíptica","Cardio","Pedaleo fluido de bajo impacto combinando movimiento de piernas y brazos.","Mantener la espalda recta, apoyar bien los pies y regular la resistencia para no pedalear en vacío.","Piernas, brazos y sistema cardiovascular.","Rebotar sin resistencia o inclinarse demasiado hacia delante."],
+      ["Bicicleta estática","Cardio","Pedaleo sentado continuo o por intervalos.","Ajustar el sillín para que la rodilla quede ligeramente flexionada en el punto más bajo del pedal.","Cuádriceps, gemelos y sistema cardiovascular.","Llevar el sillín demasiado bajo (sobrecarga de rodillas) o demasiado alto (balanceo de cadera)."]
+    ];
 
     const state = {
       tab: "train",
@@ -185,10 +259,12 @@
       workouts: [],
       attendance: "both",
       searchQuery: "",
-      sessionExercises: [], // completed exercises in current freeform session
-      activeExercise: null, // { exercise, routineId, currentSet, sets: [], phase: 'input'|'rest'|'comment', lastRecord }
-      timerSec: 90,
-      timerInterval: null,
+      sessionExercises: [],
+      activeExercise: null,
+      timers: {
+        sandra: { sec: 90, active: false, interval: null },
+        esteban: { sec: 90, active: false, interval: null }
+      },
       editingRoutineId: null,
       calYear: new Date().getFullYear(),
       calMonth: new Date().getMonth(),
@@ -198,39 +274,48 @@
 
     const $ = id => document.getElementById(id);
     const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const isCardioEx = ex => (ex?.muscleGroup || "").toLowerCase() === "cardio";
     const todayStr = () => {
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
     };
+
+    function formatEntry(entry) {
+      if (!entry) return "-";
+      if (entry.time !== undefined || entry.distance !== undefined || entry.resistance !== undefined) {
+        return `${entry.time || 0}min · ${entry.distance || 0}km · Res.${entry.resistance || 0}`;
+      }
+      return `${entry.weight}kg×${entry.reps}`;
+    }
 
     async function loadData() {
       try {
         const rSnap = await getDocs(collection(db, "routines"));
         state.routines = rSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-        if (state.routines.length === 0) {
-          const sample = {
-            id: "rutina-ejemplo",
-            name: "Full Body (Ejemplo)",
-            exercises: [
-              {
-                id: uid(), name: "Goblet Squat", muscleGroup: "Pierna",
-                description: "Sentadilla sujetando una mancuerna pegada al pecho.",
-                execution: "Pies a la anchura de hombros, puntas ligeramente hacia fuera. Baja controlando con el pecho alto y sube empujando con los talones.",
-                feel: "Cuádriceps y glúteos.",
-                avoid: "Evita que las rodillas se metan hacia dentro o despegar los talones del suelo."
-              },
-              {
-                id: uid(), name: "Remo en máquina", muscleGroup: "Espalda",
-                description: "Tracción horizontal sentado para trabajar la espalda media.",
-                execution: "Pecho apoyado en el soporte, tira de los codos hacia atrás juntando escápulas y aguanta 1 segundo.",
-                feel: "Dorsal y parte media de la espalda (entre los omóplatos).",
-                avoid: "Evita encoger los hombros hacia las orejas o dar tirones con la zona lumbar."
-              }
-            ]
+        const hasFullCatalog = state.routines.some(r => r.catalogVersion >= 1);
+        if (!hasFullCatalog) {
+          const oldSample = state.routines.find(r => r.id === "rutina-ejemplo");
+          if (oldSample) {
+            await deleteDoc(doc(db, "routines", "rutina-ejemplo"));
+            state.routines = state.routines.filter(r => r.id !== "rutina-ejemplo");
+          }
+          const fullBody = {
+            id: "full-body",
+            name: "Full Body",
+            catalogVersion: 1,
+            exercises: FULL_BODY_EXERCISES.map((item, idx) => ({
+              id: `ex-${idx + 1}`,
+              name: item[0],
+              muscleGroup: item[1],
+              description: item[2],
+              execution: item[3],
+              feel: item[4],
+              avoid: item[5]
+            }))
           };
-          await setDoc(doc(db, "routines", sample.id), sample);
-          state.routines.push(sample);
+          await setDoc(doc(db, "routines", fullBody.id), fullBody);
+          state.routines.push(fullBody);
         }
 
         const wSnap = await getDocs(collection(db, "workouts"));
@@ -271,32 +356,35 @@
       return null;
     }
 
-    function stopTimer() {
-      if (state.timerInterval) {
-        clearInterval(state.timerInterval);
-        state.timerInterval = null;
-      }
-    }
-
-    function startTimer(seconds = 90) {
-      stopTimer();
-      state.timerSec = seconds;
-      state.timerInterval = setInterval(() => {
-        state.timerSec--;
-        const el = $("timer-display");
-        if (el) el.textContent = formatTime(state.timerSec);
-        if (state.timerSec <= 0) {
-          stopTimer();
-          if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-        }
-      }, 1000);
-    }
-
     function formatTime(sec) {
       const s = Math.max(0, sec);
       const m = Math.floor(s / 60);
       const r = s % 60;
       return `${m}:${String(r).padStart(2, '0')}`;
+    }
+
+    function stopPersonTimer(person) {
+      const t = state.timers[person];
+      if (t.interval) {
+        clearInterval(t.interval);
+        t.interval = null;
+      }
+      t.active = false;
+      t.sec = 90;
+    }
+
+    function stopAllTimers() {
+      stopPersonTimer("sandra");
+      stopPersonTimer("esteban");
+    }
+
+    function updatePersonTimerBtn(person) {
+      const btn = $(`btn-timer-${person}`);
+      if (!btn) return;
+      const t = state.timers[person];
+      if (!t.active) return;
+      btn.className = "btn btn-done-person";
+      btn.textContent = t.sec <= 0 ? "✅ ¡Descanso listo!" : `⏱️ ${formatTime(t.sec)}`;
     }
 
     // --- RENDER ---
@@ -312,7 +400,6 @@
     function renderTrain() {
       const el = $("app");
 
-      // 1. Summary screen
       if (state.summaryWorkout) {
         const w = state.summaryWorkout;
         el.innerHTML = `
@@ -326,13 +413,11 @@
         return;
       }
 
-      // 2. Active exercise screen
       if (state.activeExercise) {
         renderActiveExercise(el);
         return;
       }
 
-      // 3. Direct exercise list (freeform)
       const allEx = getAllExercises();
       const q = state.searchQuery.trim().toLowerCase();
       const filtered = q ? allEx.filter(e => e.name.toLowerCase().includes(q) || (e.muscleGroup || "").toLowerCase().includes(q)) : allEx;
@@ -345,7 +430,11 @@
       });
 
       let listHTML = "";
-      Object.keys(grouped).sort((a,b) => MUSCLE_GROUPS.indexOf(a) - MUSCLE_GROUPS.indexOf(b)).forEach(mg => {
+      Object.keys(grouped).sort((a,b) => {
+        const ia = MUSCLE_GROUPS.indexOf(a);
+        const ib = MUSCLE_GROUPS.indexOf(b);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      }).forEach(mg => {
         listHTML += `<div class="muscle-header">${mg}</div>`;
         grouped[mg].forEach(ex => {
           const done = state.sessionExercises.some(c => c.name.toLowerCase() === ex.name.toLowerCase());
@@ -385,7 +474,6 @@
         ${listHTML || '<div class="card muted">No hay ejercicios que coincidan. Añade ejercicios en la pestaña Rutinas.</div>'}
       `;
 
-      // Keep focus on search if user was typing
       if (state._focusSearch) {
         const inp = $("search-ex");
         if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
@@ -396,14 +484,15 @@
     function renderActiveExercise(el) {
       const ae = state.activeExercise;
       const ex = ae.exercise;
+      const cardio = isCardioEx(ex);
       const last = ae.lastRecord;
       const showS = state.attendance === "both" || state.attendance === "sandra";
       const showE = state.attendance === "both" || state.attendance === "esteban";
 
       let lastHTML = `<div class="muted" style="font-size:0.82rem">Sin registros anteriores de este ejercicio.</div>`;
       if (last) {
-        const sSets = (last.sets || []).map(s => s.sandra ? `${s.sandra.weight}kg×${s.sandra.reps}` : '-').join(' | ');
-        const eSets = (last.sets || []).map(s => s.esteban ? `${s.esteban.weight}kg×${s.esteban.reps}` : '-').join(' | ');
+        const sSets = (last.sets || []).map(s => formatEntry(s.sandra)).join(' | ');
+        const eSets = (last.sets || []).map(s => formatEntry(s.esteban)).join(' | ');
         lastHTML = `
           <div style="font-size:0.82rem">
             <div class="muted" style="margin-bottom:4px">Última vez (${last.date}):</div>
@@ -428,28 +517,14 @@
         </div>
       `;
 
-      if (ae.phase === "rest") {
-        el.innerHTML = `
-          ${headerHTML}
-          <div class="card timer-box">
-            <div class="muted">Descanso tras Serie ${ae.currentSet}</div>
-            <div id="timer-display" class="timer-digits">${formatTime(state.timerSec)}</div>
-            <button class="btn btn-primary" onclick="app.nextSet()">Siguiente serie (Serie ${ae.currentSet + 1}) →</button>
-            <button class="btn btn-secondary" style="width:100%; margin-top:8px" onclick="app.goToCommentPhase()">Terminar ejercicio ya</button>
-          </div>
-        `;
-        return;
-      }
-
       if (ae.phase === "comment") {
         el.innerHTML = `
           ${headerHTML}
           <div class="card">
             <h3 style="margin-top:0">Sensaciones del ejercicio</h3>
-            <p class="muted">¿Toca subir peso el próximo día? ¿Alguna molestia o ajuste de asiento?</p>
+            <p class="muted">¿Cómo os habéis sentido? ¿Algún ajuste para el próximo día?</p>
             <textarea id="ex-comment" rows="3" placeholder="Escribe aquí vuestras sensaciones..."></textarea>
             <button class="btn btn-green" onclick="app.saveExerciseDone()">Guardar y volver al listado</button>
-            <button class="btn btn-secondary" style="width:100%; margin-top:8px" onclick="app.addExtraSet()">+ Añadir una serie más (Serie ${ae.sets.length + 1})</button>
           </div>
         `;
         return;
@@ -459,10 +534,89 @@
       const prevSet = ae.sets[setIdx - 1];
       const lastSetData = last && last.sets && (last.sets[setIdx] || last.sets[last.sets.length - 1]);
 
+      if (cardio) {
+        const defST = prevSet?.sandra?.time ?? lastSetData?.sandra?.time ?? 15;
+        const defSD = prevSet?.sandra?.distance ?? lastSetData?.sandra?.distance ?? 0;
+        const defSRes = prevSet?.sandra?.resistance ?? lastSetData?.sandra?.resistance ?? 1;
+
+        const defET = prevSet?.esteban?.time ?? lastSetData?.esteban?.time ?? 15;
+        const defED = prevSet?.esteban?.distance ?? lastSetData?.esteban?.distance ?? 0;
+        const defERes = prevSet?.esteban?.resistance ?? lastSetData?.esteban?.resistance ?? 1;
+
+        el.innerHTML = `
+          ${headerHTML}
+          <div class="card">
+            <div class="between" style="margin-bottom:10px">
+              <h3 style="margin:0">Bloque ${ae.currentSet}</h3>
+              ${ae.sets.length > 0 ? `<span class="muted">${ae.sets.length} registrado(s)</span>` : ''}
+            </div>
+            <div class="dual ${showS && showE ? '' : 'single'}">
+              ${showS ? `
+                <div class="person-box sandra">
+                  <div class="person-title sandra-txt">Sandra</div>
+                  <label>Tiempo (min)</label>
+                  <div class="stepper">
+                    <button onclick="app.step('s-t', -1)">-</button>
+                    <input id="s-t" type="number" step="1" value="${defST}" />
+                    <button onclick="app.step('s-t', 1)">+</button>
+                  </div>
+                  <label>Distancia (km)</label>
+                  <div class="stepper">
+                    <button onclick="app.step('s-d', -0.5)">-</button>
+                    <input id="s-d" type="number" step="0.1" value="${defSD}" />
+                    <button onclick="app.step('s-d', 0.5)">+</button>
+                  </div>
+                  <label>Resistencia</label>
+                  <div class="stepper">
+                    <button onclick="app.step('s-res', -1)">-</button>
+                    <input id="s-res" type="number" step="1" value="${defSRes}" />
+                    <button onclick="app.step('s-res', 1)">+</button>
+                  </div>
+                </div>
+              ` : ''}
+              ${showE ? `
+                <div class="person-box esteban">
+                  <div class="person-title esteban-txt">Esteban</div>
+                  <label>Tiempo (min)</label>
+                  <div class="stepper">
+                    <button onclick="app.step('e-t', -1)">-</button>
+                    <input id="e-t" type="number" step="1" value="${defET}" />
+                    <button onclick="app.step('e-t', 1)">+</button>
+                  </div>
+                  <label>Distancia (km)</label>
+                  <div class="stepper">
+                    <button onclick="app.step('e-d', -0.5)">-</button>
+                    <input id="e-d" type="number" step="0.1" value="${defED}" />
+                    <button onclick="app.step('e-d', 0.5)">+</button>
+                  </div>
+                  <label>Resistencia</label>
+                  <div class="stepper">
+                    <button onclick="app.step('e-res', -1)">-</button>
+                    <input id="e-res" type="number" step="1" value="${defERes}" />
+                    <button onclick="app.step('e-res', 1)">+</button>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+
+            <button class="btn btn-green" style="margin-top:14px" onclick="app.saveAndFinishExercise()">
+              ✓ Finalizar ejercicio
+            </button>
+            <button class="btn btn-secondary" style="width:100%; margin-top:8px" onclick="app.saveAndNextSet()">
+              + Añadir otro bloque (Bloque ${ae.currentSet + 1})
+            </button>
+          </div>
+        `;
+        return;
+      }
+
       const defSW = prevSet?.sandra?.weight ?? lastSetData?.sandra?.weight ?? 0;
       const defSR = prevSet?.sandra?.reps ?? lastSetData?.sandra?.reps ?? 12;
       const defEW = prevSet?.esteban?.weight ?? lastSetData?.esteban?.weight ?? 0;
       const defER = prevSet?.esteban?.reps ?? lastSetData?.esteban?.reps ?? 12;
+
+      const tS = state.timers.sandra;
+      const tE = state.timers.esteban;
 
       el.innerHTML = `
         ${headerHTML}
@@ -487,6 +641,9 @@
                   <input id="s-r" type="number" value="${defSR}" />
                   <button onclick="app.step('s-r', 1)">+</button>
                 </div>
+                <button id="btn-timer-sandra" class="btn ${tS.active ? 'btn-done-person' : 'btn-sandra'}" style="margin-top:4px" onclick="app.startPersonRest('sandra')">
+                  ${tS.active ? (tS.sec <= 0 ? '✅ ¡Descanso listo!' : '⏱️ ' + formatTime(tS.sec)) : `✓ Serie ${ae.currentSet} (1:30)`}
+                </button>
               </div>
             ` : ''}
             ${showE ? `
@@ -504,13 +661,25 @@
                   <input id="e-r" type="number" value="${defER}" />
                   <button onclick="app.step('e-r', 1)">+</button>
                 </div>
+                <button id="btn-timer-esteban" class="btn ${tE.active ? 'btn-done-person' : 'btn-esteban'}" style="margin-top:4px" onclick="app.startPersonRest('esteban')">
+                  ${tE.active ? (tE.sec <= 0 ? '✅ ¡Descanso listo!' : '⏱️ ' + formatTime(tE.sec)) : `✓ Serie ${ae.currentSet} (1:30)`}
+                </button>
               </div>
             ` : ''}
           </div>
-          <button class="btn btn-primary" style="margin-top:12px" onclick="app.completeSet()">
-            ${ae.currentSet >= 3 ? `Completar Serie ${ae.currentSet} y comentar` : `Completar Serie ${ae.currentSet} (Descanso 1:30)`}
-          </button>
-          ${ae.currentSet > 1 ? `<button class="btn btn-secondary" style="width:100%; margin-top:8px" onclick="app.goToCommentPhase()">Terminar ejercicio con ${ae.sets.length} series</button>` : ''}
+
+          ${ae.currentSet < 3 ? `
+            <button class="btn btn-primary" style="margin-top:14px" onclick="app.saveAndNextSet()">
+              Siguiente serie (Serie ${ae.currentSet + 1}) →
+            </button>
+          ` : `
+            <button class="btn btn-green" style="margin-top:14px" onclick="app.saveAndFinishExercise()">
+              ✓ Finalizar ejercicio
+            </button>
+            <button class="btn btn-secondary" style="width:100%; margin-top:8px" onclick="app.saveAndNextSet()">
+              + Añadir serie extra (Serie ${ae.currentSet + 1})
+            </button>
+          `}
         </div>
       `;
     }
@@ -619,8 +788,8 @@
 
     function renderWorkoutDetailsHTML(w) {
       return (w.exercises || []).map(ex => {
-        const sTxt = ex.sets.filter(s => s.sandra).map(s => `${s.sandra.weight}kg×${s.sandra.reps}`).join(" · ");
-        const eTxt = ex.sets.filter(s => s.esteban).map(s => `${s.esteban.weight}kg×${s.esteban.reps}`).join(" · ");
+        const sTxt = ex.sets.filter(s => s.sandra).map(s => formatEntry(s.sandra)).join(" · ");
+        const eTxt = ex.sets.filter(s => s.esteban).map(s => formatEntry(s.esteban)).join(" · ");
         return `
           <div style="border-top:1px solid #334155; padding-top:8px; margin-top:8px">
             <div style="font-weight:700">${ex.name}</div>
@@ -632,11 +801,43 @@
       }).join("");
     }
 
+    function captureCurrentSet() {
+      const ae = state.activeExercise;
+      const att = state.attendance;
+      const cardio = isCardioEx(ae.exercise);
+      const setObj = { setNum: ae.currentSet };
+
+      if (cardio) {
+        if (att === "both" || att === "sandra") {
+          setObj.sandra = {
+            time: parseFloat($("s-t").value) || 0,
+            distance: parseFloat($("s-d").value) || 0,
+            resistance: parseFloat($("s-res").value) || 0
+          };
+        }
+        if (att === "both" || att === "esteban") {
+          setObj.esteban = {
+            time: parseFloat($("e-t").value) || 0,
+            distance: parseFloat($("e-d").value) || 0,
+            resistance: parseFloat($("e-res").value) || 0
+          };
+        }
+      } else {
+        if (att === "both" || att === "sandra") {
+          setObj.sandra = { weight: parseFloat($("s-w").value) || 0, reps: parseInt($("s-r").value) || 0 };
+        }
+        if (att === "both" || att === "esteban") {
+          setObj.esteban = { weight: parseFloat($("e-w").value) || 0, reps: parseInt($("e-r").value) || 0 };
+        }
+      }
+      ae.sets.push(setObj);
+    }
+
     // --- ACTIONS ---
     window.app = {
       render,
       setTab(t) {
-        stopTimer();
+        stopAllTimers();
         state.tab = t;
         render();
       },
@@ -651,7 +852,7 @@
       },
       cancelSession() {
         if (!confirm("¿Descartar los ejercicios registrados en esta sesión sin guardar?")) return;
-        stopTimer();
+        stopAllTimers();
         state.sessionExercises = [];
         state.activeExercise = null;
         render();
@@ -660,6 +861,7 @@
         const r = state.routines.find(x => x.id === routineId);
         const ex = r?.exercises.find(e => e.id === exId);
         if (!ex) return;
+        stopAllTimers();
         state.activeExercise = {
           exercise: ex,
           routineId,
@@ -671,48 +873,41 @@
         render();
       },
       backToExerciseList() {
-        stopTimer();
+        stopAllTimers();
         state.activeExercise = null;
         render();
       },
       step(inputId, delta) {
         const el = $(inputId);
         if (!el) return;
-        const val = Math.max(0, (parseFloat(el.value) || 0) + delta);
+        const val = Math.max(0, Math.round(((parseFloat(el.value) || 0) + delta) * 10) / 10);
         el.value = val;
       },
-      completeSet() {
-        const ae = state.activeExercise;
-        const att = state.attendance;
-        const setObj = { setNum: ae.currentSet };
-        if (att === "both" || att === "sandra") {
-          setObj.sandra = { weight: parseFloat($("s-w").value) || 0, reps: parseInt($("s-r").value) || 0 };
-        }
-        if (att === "both" || att === "esteban") {
-          setObj.esteban = { weight: parseFloat($("e-w").value) || 0, reps: parseInt($("e-r").value) || 0 };
-        }
-        ae.sets.push(setObj);
-        if (ae.currentSet >= 3) {
-          ae.phase = "comment";
-        } else {
-          ae.phase = "rest";
-          startTimer(90);
-        }
-        render();
+      startPersonRest(person) {
+        stopPersonTimer(person);
+        const t = state.timers[person];
+        t.active = true;
+        t.sec = 90;
+        updatePersonTimerBtn(person);
+        t.interval = setInterval(() => {
+          t.sec--;
+          updatePersonTimerBtn(person);
+          if (t.sec <= 0) {
+            clearInterval(t.interval);
+            t.interval = null;
+            if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+          }
+        }, 1000);
       },
-      nextSet() {
-        stopTimer();
+      saveAndNextSet() {
+        captureCurrentSet();
+        stopAllTimers();
         state.activeExercise.currentSet++;
-        state.activeExercise.phase = "input";
         render();
       },
-      addExtraSet() {
-        state.activeExercise.currentSet = state.activeExercise.sets.length + 1;
-        state.activeExercise.phase = "input";
-        render();
-      },
-      goToCommentPhase() {
-        stopTimer();
+      saveAndFinishExercise() {
+        captureCurrentSet();
+        stopAllTimers();
         state.activeExercise.phase = "comment";
         render();
       },
